@@ -1,37 +1,22 @@
-// 
-// Sample Vite usage
-//
-// import { defineConfig } from "vite"
-// import oddfuscatorPlugin from "oddfuscator"
-// import { functionGrammar, variableGrammar } from "./yourGrammar.js"
-//
-// export default defineConfig({
-//   plugins: [
-//     oddfuscatorPlugin({
-//       grammarFor: () => ({ function: functionGrammar, variable: variableGrammar }),
-//       reservedNames: ["main", "init"], // whatever your entry points are
-//       random: mulberry32(seedFromSomewhereStable), // e.g. a hash of the file's own source
-//     }),
-//   ],
-// })
-//
-
-
 import { transformAsync } from "@babel/core"
 import oddfuscatePlugin from "./babel-plugin.js"
 
-const DEFAULT_INCLUDE = /\.[jt]sx?$/
+const DEFAULT_INCLUDE = /\.(vue|[jt]sx?)$/
 const DEFAULT_EXCLUDE = /node_modules/
 
 export default function oddfuscatorPlugin(options = {}) {
-  const { include = DEFAULT_INCLUDE, exclude = DEFAULT_EXCLUDE, enforce = "pre", parserOpts, ...pluginOptions } = options
+  // enforce: "post" matters for .vue -- @vitejs/plugin-vue must compile the SFC
+  // (template + script setup) into one plain JS module BEFORE we see it. Run
+  // "pre" and we'd be handed raw <template>/<script setup> tags, which aren't
+  // parseable JS at all. For plain .js/.ts files this ordering rarely matters,
+  // so "post" is a safe default either way.
+  const { include = DEFAULT_INCLUDE, exclude = DEFAULT_EXCLUDE, enforce = "post", parserOpts, ...pluginOptions } = options
 
   return {
     name: "oddfuscate",
     enforce,
 
     async transform(code, id) {
-      // Strip Vite query params (e.g. ?import, ?url) before matching extensions
       const cleanId = id.split("?")[0]
 
       if (!include.test(cleanId) || exclude.test(cleanId)) {
@@ -42,7 +27,7 @@ export default function oddfuscatorPlugin(options = {}) {
         filename: cleanId,
         ast: false,
         sourceMaps: true,
-        configFile: false, // avoid picking up unrelated repo babel configs unless desired
+        configFile: false,
         babelrc: false,
         parserOpts: {
           plugins: ["jsx", "typescript"],
@@ -55,10 +40,7 @@ export default function oddfuscatorPlugin(options = {}) {
         return null
       }
 
-      return {
-        code: result.code,
-        map: result.map,
-      }
+      return { code: result.code, map: result.map }
     },
   }
 }

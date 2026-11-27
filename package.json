@@ -2,6 +2,7 @@
   "name": "oddfuscator",
   "version": "0.0.1",
   "description": "Rename your JS identifiers according to a provided grammar",
+  "type": "module",
   "exports": {
     ".": "./src/vite-plugin.js",
     "./babel": "./src/babel-plugin.js"
