@@ -64,14 +64,14 @@ function isRenamable(name, binding, reservedNames) {
 
 export default function oddfuscatePlugin() {
   return {
-    name: "rename-with-grammars",
+    name: "oddfuscator",
     visitor: {
       Program: {
         enter(programPath, state) {
           const options = state.opts || {}
           const grammarFor = options.grammarFor
           if (typeof grammarFor !== "function") {
-            throw new Error('rename-with-grammars: a "grammarFor" option (function) is required')
+            throw new Error('oddfuscator: a "grammarFor" option (function) is required')
           }
           const reservedNames = new Set(options.reservedNames ?? [])
           const random = options.random ?? Math.random
@@ -149,7 +149,7 @@ export default function oddfuscatePlugin() {
           }
           if (shortfalls.length) {
             console.warn(
-              `rename-with-grammars (${state.filename ?? "unknown file"}): some names will get a numeric suffix:\n${shortfalls.join("\n")}`,
+              `oddfuscator (${state.filename ?? "unknown file"}): some names will get a numeric suffix:\n${shortfalls.join("\n")}`,
             )
           }
 
