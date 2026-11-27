@@ -14,18 +14,19 @@
     "type": "git",
     "url": "git+https://github.com/jonrandy/oddfuscator.git"
   },
-  "keywords": [
-    "js",
-    "javascript",
-    "obfuscate",
-    "vite",
-    "babel",
-    "plugin"
-  ],
+  "keywords": ["js", "javascript", "obfuscate", "vite", "babel", "plugin"],
   "author": "Jon Randy",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/jonrandy/oddfuscator/issues"
   },
-  "homepage": "https://github.com/jonrandy/oddfuscator#readme"
+  "homepage": "https://github.com/jonrandy/oddfuscator#readme",
+  "peerDependencies": {
+    "@babel/core": "^7.24.0",
+    "vite": "^5.0.0 || ^6.0.0 || ^7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@babel/core": { "optional": true },
+    "vite": { "optional": true }
+  }
 }
