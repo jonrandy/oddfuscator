@@ -1,6 +1,6 @@
 {
   "name": "oddfuscator",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "Rename your JS identifiers according to a provided grammar",
   "type": "module",
   "exports": {
