@@ -124,9 +124,6 @@ export default function oddfuscatePlugin() {
             })
           }
 
-          // --- Preflight: advisory only, never blocks the build (see EXHAUSTION
-          // note in renameWithGrammars.js -- generation always succeeds, falling
-          // back to numbered names once a grammar's clean combinations run out) ---
           const demand = new Map()
           forEachRenamableBinding(({ isFn, grammar }) => {
             const entry = demand.get(grammar) ?? { kind: isFn ? "function" : "variable", count: 0 }
