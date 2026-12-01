@@ -1,5 +1,5 @@
 import { transformAsync } from "@babel/core"
-import oddfuscatorPlugin from "./babel-plugin.js"
+import oddfuscatePlugin from "./babel-plugin.js"
 
 const DEFAULT_INCLUDE = /\.(vue|[jt]sx?)$/
 const DEFAULT_EXCLUDE = /node_modules/
@@ -33,7 +33,7 @@ export default function oddfuscatorPlugin(options = {}) {
           plugins: ["jsx", "typescript"],
           ...parserOpts,
         },
-        plugins: [[oddfuscatorPlugin, pluginOptions]],
+        plugins: [[oddfuscatePlugin, pluginOptions]],
       })
 
       if (!result || !result.code) {
