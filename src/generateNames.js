@@ -165,15 +165,3 @@ export const exampleGrammar = {
     config: [],
   },
 }
-
-// Usage:
-//
-// import { generateFunctionName, exampleGrammar } from "./generateFunctionName.js"
-//
-// const existing = ["getUser", "setOrderStatus"]
-// const name = generateFunctionName(exampleGrammar, existing)
-// existing.push(name) // the function doesn't mutate your list, so add it yourself
-//
-// Generating a batch of unique names:
-// const names = []
-// for (let i = 0; i < 20; i++) names.push(generateFunctionName(exampleGrammar, names))

@@ -1,13 +1,7 @@
 /**
- * Babel plugin version of renameWithGrammars.js.
+ * Babel plugin for Oddfuscator
  *
- * Unlike the standalone module, this doesn't parse or print anything itself --
- * Babel's own pipeline does that -- so it has no dependency on @babel/parser
- * or @babel/generator, only on your generateFunctionName.js. Drop it into any
- * tool that already runs Babel (babel-loader, @rollup/plugin-babel, the babel
- * CLI, babel-jest, etc.) and it runs as one more plugin in that pass.
- *
- * USAGE (babel.config.js, a real JS module, so options can be real functions):
+ * USAGE:
  *
  *   import oddfuscatorBabelPlugin from "oddfuscator/babel"
  *   import { functionGrammar, variableGrammar } from "./yourGrammar.js"
@@ -27,11 +21,10 @@
  *                          per scope with {path, depth, isProgram, kind},
  *                          returns {function, variable} (either may be
  *                          null/omitted) or null/undefined to skip the scope.
- *   reservedNames           original names that must never be renamed.
- *   random                  RNG to use. Default Math.random -- pass a seeded
+ *   reservedNames          original names that must never be renamed.
+ *   random                 RNG to use. Default Math.random -- pass a seeded
  *                          one for reproducible build output (see the note in
- *                          renameWithGrammars.js about why this matters for a
- *                          pipeline).
+ *                          README about why this matters for a pipeline).
  */
 
 import {
