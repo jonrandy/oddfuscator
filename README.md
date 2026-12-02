@@ -18,7 +18,8 @@ A name is only ever touched if it's a **function** or a **variable** binding tha
 
 - **Function**: function declarations, function expressions (named or not), arrow functions, and `const`/`let` bindings whose initialiser is a function (e.g. `const handler = () => {}`) — but only if the binding is never reassigned.
 - **Variable**: everything else — `var`/`let`/`const`, function parameters, catch-clause parameters, and so on.
-- **Left alone, always**: imports, classes, and anything you list in `reservedNames` (e.g. an entry point called by name from outside the file).
+- **Class**: `class Foo {}`, `class Foo extends Bar {}`, and a `const`/`let` bound to a class expression (e.g. `const Foo = class {}`) — again, only if never reassigned.
+- **Left alone, always**: imports, and anything you list in `reservedNames` (e.g. an entry point called by name from outside the file).
 
 Each scope (a function, a block, the whole file) can be given its own grammar via a `grammarFor` selector you supply, so different parts of a file — or different files entirely — can draw from different word pools if you want that.
 
@@ -44,6 +45,8 @@ const functionGrammar = {
 Names take the shape `verbNoun[Modifier]` — e.g. `shareRainbow`, `beamCloudPuff`. A modifier is only ever drawn from the pool that belongs to the noun it's attached to.
 
 A **variable grammar** is just the `nouns` map on its own (no verbs), producing `noun[Modifier]` names — e.g. `rainbow`, `cloudPuff`.
+
+A **class grammar** uses the exact same shape as a variable grammar — just the `nouns` map, no verbs — but produces PascalCase names instead: `Rainbow`, `CloudPuff`. There's nothing stopping you from passing the *same* grammar object for both `variable` and `class` if you don't want a separate vocabulary for class names.
 
 Casing rules apply automatically either way: a function name's verb always starts lowercase, a noun always starts uppercase — **unless the noun (or modifier) you wrote is entirely uppercase**, in which case it's left exactly as-is (so `URL` stays `URL`, never `uRL`). Variable names follow the same rule but lowercase the first letter of the noun too, again except when it's all-uppercase.
 
@@ -75,6 +78,11 @@ export const variableGrammar = {
   careBearCousin: [],
   tummySymbol: [],
 }
+
+// Same shape as variableGrammar -- a class grammar is just nouns, no verbs --
+// reused here rather than inventing a separate pool, but there's no
+// requirement to share one: give classes their own vocabulary if you want.
+export const classGrammar = variableGrammar
 ```
 
 ## Using the Babel plugin directly
@@ -82,12 +90,12 @@ export const variableGrammar = {
 ```js
 // babel.config.js
 import oddfuscate from "oddfuscator/babel"
-import { functionGrammar, variableGrammar } from "./grammars/careBears.js"
+import { functionGrammar, variableGrammar, classGrammar } from "./grammars/careBears.js"
 
 export default {
   plugins: [
     [oddfuscate, {
-      grammarFor: () => ({ function: functionGrammar, variable: variableGrammar }),
+      grammarFor: () => ({ function: functionGrammar, variable: variableGrammar, class: classGrammar }),
       reservedNames: ["main", "init"],
     }],
   ],
@@ -98,7 +106,7 @@ Options:
 
 | Option          | Required | Description |
 |-----------------|----------|-------------|
-| `grammarFor`    | yes      | Called once per scope with `{ path, depth, isProgram, kind }`. Return `{ function: grammar, variable: nounGrammar }` to rename both kinds in that scope, omit/null a field to leave that kind alone there, or return `null`/`undefined` to skip the scope entirely. |
+| `grammarFor`    | yes      | Called once per scope with `{ path, depth, isProgram, kind }`. Return `{ function: grammar, variable: nounGrammar, class: nounGrammar }` to rename any combination of the three kinds in that scope — omit/null a field to leave that kind alone there — or return `null`/`undefined` to skip the scope entirely. |
 | `reservedNames` | no       | An array of original names that must never be renamed anywhere in the file — e.g. an entry point invoked by name from outside it. |
 | `random`        | no       | RNG to use for picking names. Defaults to `Math.random`. See [Reproducible output](#reproducible-output) below before relying on this for determinism. |
 
@@ -109,13 +117,13 @@ Options:
 import { defineConfig } from "vite"
 import vue from "@vitejs/plugin-vue"
 import oddfuscator from "oddfuscator"
-import { functionGrammar, variableGrammar } from "./grammars/careBears.js"
+import { functionGrammar, variableGrammar, classGrammar } from "./grammars/careBears.js"
 
 export default defineConfig({
   plugins: [
     vue(),
     oddfuscator({
-      grammarFor: () => ({ function: functionGrammar, variable: variableGrammar }),
+      grammarFor: () => ({ function: functionGrammar, variable: variableGrammar, class: classGrammar }),
       reservedNames: ["createApp", "mount", "App"],
     }),
   ],
@@ -145,7 +153,7 @@ If you want the *same* build to produce the *same* names every time — e.g. for
 
 ```js
 oddfuscator({
-  grammarFor: () => ({ function: functionGrammar, variable: variableGrammar }),
+  grammarFor: () => ({ function: functionGrammar, variable: variableGrammar, class: classGrammar }),
   random: mulberry32(42), // any seeded PRNG returning a number in [0, 1)
 })
 ```

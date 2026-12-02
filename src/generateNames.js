@@ -151,6 +151,53 @@ export function generateVariableName(nounGrammar, existingNames = [], options = 
   return base + suffix
 }
 
+/**
+ * Sibling generator for class names. Same grammar shape and combinatorics as
+ * generateVariableName -- a noun-only map, no verbs -- just capitalized
+ * (PascalCase) instead of camelCase: noun[Modifier], e.g. "Invoice",
+ * "RainbowTrail". An all-uppercase noun is left alone either way (e.g. "URL"),
+ * same rule as everywhere else.
+ *
+ * There's no separate classGrammarCapacity export: since the grammar shape is
+ * identical to a variable grammar's, variableGrammarCapacity already gives the
+ * right number for a class grammar too.
+ *
+ * @param {Record<string, string[]>} nounGrammar
+ * @param {Iterable<string>} [existingNames]
+ * @param {{modifierChance?: number, random?: () => number, maxAttempts?: number}} [options]
+ */
+export function generateClassName(nounGrammar, existingNames = [], options = {}) {
+  const { modifierChance = 0.5, random = Math.random, maxAttempts = 50 } = options
+  const nouns = Object.entries(nounGrammar ?? {})
+    .map(([noun, mods]) => ({ noun: upperFirst(noun.trim()), mods: clean(mods).map(upperFirst) }))
+    .filter(n => n.noun)
+
+  if (!nouns.length) throw new Error("Grammar must contain at least one noun")
+  const taken = new Set(existingNames)
+
+  for (let i = 0; i < maxAttempts; i++) {
+    const { noun, mods } = pick(nouns, random)
+    const modifier = mods.length && random() < modifierChance ? pick(mods, random) : ""
+    const name = noun + modifier
+    if (!taken.has(name)) return name
+  }
+
+  const all = []
+  for (const { noun, mods } of nouns) {
+    all.push(noun)
+    for (const mod of mods) all.push(noun + mod)
+  }
+  const available = all.filter(name => !taken.has(name))
+  if (available.length) return pick(available, random)
+
+  // Grammar exhausted: never fail -- append the lowest free number onto a
+  // random base name instead, e.g. "Invoice" -> "Invoice1" -> "Invoice2" ...
+  const base = pick(all, random)
+  let suffix = 1
+  while (taken.has(base + suffix)) suffix++
+  return base + suffix
+}
+
 /** Example grammar */
 export const exampleGrammar = {
   verbs: ["get", "set", "fetch", "Create", "delete", "update", "validate", "parse", "render", "Load", "save", "reset"],

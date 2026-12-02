@@ -4,12 +4,12 @@
  * USAGE:
  *
  *   import oddfuscatorBabelPlugin from "oddfuscator/babel"
- *   import { functionGrammar, variableGrammar } from "./yourGrammar.js"
+ *   import { functionGrammar, variableGrammar, classGrammar } from "./yourGrammar.js"
  *
  *   export default {
  *     plugins: [
  *       [oddfuscatorBabelPlugin, {
- *         grammarFor: () => ({ function: functionGrammar, variable: variableGrammar }),
+ *         grammarFor: () => ({ function: functionGrammar, variable: variableGrammar, class: classGrammar }),
  *         reservedNames: ["main", "init"], // whatever your entry points are
  *         random: mulberry32(seedFromSomewhereStable), // e.g. a hash of the file's own source
  *       }],
@@ -19,8 +19,13 @@
  * OPTIONS (read from the plugin's own config object, i.e. `state.opts`):
  *   grammarFor (required)  same selector as the standalone module: called once
  *                          per scope with {path, depth, isProgram, kind},
- *                          returns {function, variable} (either may be
- *                          null/omitted) or null/undefined to skip the scope.
+ *                          returns {function, variable, class} (any may be
+ *                          null/omitted, independently, to leave that kind
+ *                          untouched in that scope) or null/undefined to skip
+ *                          the scope entirely. `class` takes a noun-only
+ *                          grammar -- the same shape as `variable` -- and
+ *                          produces PascalCase names (e.g. "Invoice") instead
+ *                          of camelCase.
  *   reservedNames          original names that must never be renamed.
  *   random                 RNG to use. Default Math.random -- pass a seeded
  *                          one for reproducible build output (see the note in
@@ -30,8 +35,9 @@
 import {
   generateFunctionName,
   generateVariableName,
+  generateClassName,
   functionGrammarCapacity,
-  variableGrammarCapacity,
+  variableGrammarCapacity, // also sizes class grammars -- same noun-only shape
 } from "./generateNames.js"
 
 const RESERVED_WORDS = new Set([
@@ -48,11 +54,37 @@ function isFunctionBinding(binding) {
   return constant && path.isVariableDeclarator() && path.get("init").isFunction()
 }
 
+function isClassBinding(binding) {
+  const { path, constant } = binding
+  if (path.isClassDeclaration() || path.isClassExpression()) return true
+  return constant && path.isVariableDeclarator() && path.get("init").isClassExpression()
+}
+
+// function / class / variable, in that priority order -- a class binding is
+// never also considered a function binding, since isFunctionBinding() only
+// matches actual function nodes or a const/let initialised to one.
+function classify(binding) {
+  if (isFunctionBinding(binding)) return "function"
+  if (isClassBinding(binding)) return "class"
+  return "variable"
+}
+
 function isRenamable(name, binding, reservedNames) {
   if (binding.kind === "module") return false
-  if (binding.path.isClassDeclaration() || binding.path.isClassExpression()) return false
   if (reservedNames.has(name)) return false
   return true
+}
+
+const generatorsByKind = {
+  function: generateFunctionName,
+  class: generateClassName,
+  variable: generateVariableName,
+}
+
+const capacityByKind = {
+  function: functionGrammarCapacity,
+  class: variableGrammarCapacity, // class grammars are noun-only, same shape as variable grammars
+  variable: variableGrammarCapacity,
 }
 
 export default function oddfuscatePlugin() {
@@ -95,16 +127,27 @@ export default function oddfuscatePlugin() {
               if (processedScopes.has(scope)) return
               processedScopes.add(scope)
 
+              // A class's own scope exists only so code INSIDE the class body
+              // (e.g. a static method) can refer to the class by name -- it
+              // reports its own Binding for the class's name, with its own
+              // referencePaths, entirely separate from the Binding the
+              // ENCLOSING scope holds (which is what every reference OUTSIDE
+              // the class actually resolves through, e.g. `new Counter()`).
+              // Renaming both independently produces two different names for
+              // what must be one identifier, so the class's own scope is never
+              // a place to rename FROM -- only the enclosing scope's binding is.
+              if (path.isClassDeclaration() || path.isClassExpression()) return
+
               const grammars = grammarFor({ path, depth, isProgram: path.isProgram(), kind: path.node.type })
               if (!grammars) return
 
               for (const name of Object.keys(scope.bindings)) {
                 const binding = scope.bindings[name]
                 if (!isRenamable(name, binding, reservedNames)) continue
-                const isFn = isFunctionBinding(binding)
-                const grammar = isFn ? grammars.function : grammars.variable
+                const kind = classify(binding)
+                const grammar = grammars[kind]
                 if (!grammar) continue
-                callback({ scope, name, isFn, grammar })
+                callback({ scope, name, kind, grammar })
               }
             }
 
@@ -125,14 +168,14 @@ export default function oddfuscatePlugin() {
           }
 
           const demand = new Map()
-          forEachRenamableBinding(({ isFn, grammar }) => {
-            const entry = demand.get(grammar) ?? { kind: isFn ? "function" : "variable", count: 0 }
+          forEachRenamableBinding(({ kind, grammar }) => {
+            const entry = demand.get(grammar) ?? { kind, count: 0 }
             entry.count++
             demand.set(grammar, entry)
           })
           const shortfalls = []
           for (const [grammar, { kind, count }] of demand) {
-            const capacity = kind === "function" ? functionGrammarCapacity(grammar) : variableGrammarCapacity(grammar)
+            const capacity = capacityByKind[kind](grammar)
             if (count > capacity) {
               shortfalls.push(`  - a ${kind} grammar can cleanly produce ${capacity} name(s) but ${count} binding(s) need one`)
             }
@@ -144,10 +187,8 @@ export default function oddfuscatePlugin() {
           }
 
           // --- Actual rename ---
-          forEachRenamableBinding(({ scope, name, isFn, grammar }) => {
-            const newName = isFn
-              ? generateFunctionName(grammar, taken, { random })
-              : generateVariableName(grammar, taken, { random })
+          forEachRenamableBinding(({ scope, name, kind, grammar }) => {
+            const newName = generatorsByKind[kind](grammar, taken, { random })
             taken.add(newName)
             scope.rename(name, newName)
           })
